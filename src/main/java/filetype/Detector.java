@@ -16,15 +16,22 @@ final class Detector {
      * @throws IOException если ресурс недоступен
      */
     Detector() throws IOException {
+        rules = loadRules();
+        limit = rules.stream().mapToInt(Signature::end).max().orElseThrow();
+    }
+
+    /** @return правила из ресурса в порядке проверки
+     * @throws IOException при отсутствии справочника
+     */
+    private List<Signature> loadRules() throws IOException {
         var stream = getClass().getResourceAsStream("/signatures.txt");
         if (stream == null) throw new IOException("Нет базы сигнатур.");
         try (var reader = new BufferedReader(new InputStreamReader(stream,
                 java.nio.charset.StandardCharsets.UTF_8))) {
-            rules = reader.lines().map(String::strip)
+            return reader.lines().map(String::strip)
                     .filter(s -> !s.isEmpty() && !s.startsWith("#"))
                     .map(Signature::parse).toList();
         }
-        limit = rules.stream().mapToInt(Signature::end).max().orElseThrow();
     }
 
     /** Анализирует обычный файл без перехода по ссылке.
@@ -33,6 +40,16 @@ final class Detector {
      * @throws IOException при ошибке чтения или неизвестном формате
      */
     String detect(Path path) throws IOException {
+        byte[] data = readHeader(path);
+        String type = findSignature(data).extension();
+        return type.equals("zip") ? inspectZip(path) : type;
+    }
+
+    /** @param path исходный файл
+     * @return начальный фрагмент для проверки правил
+     * @throws IOException если данные прочитать нельзя
+     */
+    private byte[] readHeader(Path path) throws IOException {
         if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS))
             throw new IOException("Укажите доступный обычный файл.");
         byte[] data;
@@ -40,9 +57,16 @@ final class Detector {
             data = input.readNBytes(limit);
         }
         if (data.length == 0) throw new IOException("Файл пуст.");
-        var rule = rules.stream().filter(r -> r.matches(data)).findFirst()
+        return data;
+    }
+
+    /** @param data прочитанный заголовок
+     * @return первое подходящее правило
+     * @throws IOException если ни один образец не подошёл
+     */
+    private Signature findSignature(byte[] data) throws IOException {
+        return rules.stream().filter(r -> r.matches(data)).findFirst()
                 .orElseThrow(() -> new IOException("Сигнатура не найдена."));
-        return rule.extension().equals("zip") ? inspectZip(path) : rule.extension();
     }
 
     /** Уточняет тип контейнера по именам его записей.

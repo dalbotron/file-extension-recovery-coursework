@@ -10,26 +10,47 @@ public final class Main {
     private Main() {}
 
     /** Выбирает режим запуска.
-     * @param args путь, команда восстановления с путём или пустой массив
+     * @param args аргументы командной строки
      */
     public static void main(String[] args) {
         if (args.length == 0) {
             Application.launch(Window.class);
-            return;
+        } else {
+            System.exit(runConsole(args));
         }
-        boolean restore = args.length == 2 && args[0].equals("--restore");
-        if ((!restore && args.length != 1) || args[0].equals("--help")
-                || (args.length == 1 && args[0].equals("--restore"))) {
-            System.out.println("java -jar FileType.jar [--restore] <file>");
-            if (!args[0].equals("--help")) System.exit(2);
-            return;
-        }
+    }
+
+    /** @param args параметры консольного запуска
+     * @return 0 при успехе, 1 при ошибке файла, 2 при ошибке аргументов
+     */
+    static int runConsole(String[] args) {
+        if (args.length == 1 && args[0].equals("--help")) return usage(0);
+        if (!validArguments(args)) return usage(2);
         try {
             var service = new Recovery(new Detector());
-            System.out.println(service.process(Path.of(args[args.length - 1]), restore));
+            Path source = Path.of(args[args.length - 1]);
+            System.out.println(service.process(source, args.length == 2));
+            return 0;
         } catch (IOException | RuntimeException ex) {
             System.err.println("Ошибка: " + ex.getMessage());
-            System.exit(1);
+            return 1;
         }
+    }
+
+    /** @param args параметры запуска
+     * @return указан ли путь с допустимой командой
+     */
+    private static boolean validArguments(String[] args) {
+        if (args.length == 1) return !args[0].startsWith("--");
+        return args.length == 2 && args[0].equals("--restore")
+                && !args[1].startsWith("--");
+    }
+
+    /** @param code код завершения
+     * @return переданный код после печати подсказки
+     */
+    private static int usage(int code) {
+        System.out.println("java -jar FileType.jar [--restore] <file>");
+        return code;
     }
 }

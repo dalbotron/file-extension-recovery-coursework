@@ -28,28 +28,59 @@ public final class Window extends Application {
      * @param stage основная сцена приложения
      */
     @Override public void start(Stage stage) {
+        configureStage(stage, createLayout(stage));
+        initializeService();
+        stage.show();
+    }
+
+    /** @param stage окно для диалога выбора
+     * @return содержимое окна
+     */
+    private VBox createLayout(Stage stage) {
         var title = new Label("Восстановление расширения");
         title.setStyle("-fx-font-size: 23; -fx-font-weight: bold;");
+        status.setWrapText(true);
+        var root = new VBox(16, title, fileSelector(stage), buttons(),
+                status, new Label("Копия сохраняется рядом с оригиналом."));
+        root.setPadding(new Insets(24));
+        root.setStyle("-fx-font: 15 'Segoe UI'; -fx-background-color: #f3f6fb;");
+        return root;
+    }
+
+    /** @param stage родительское окно
+     * @return строка выбора исходного файла
+     */
+    private HBox fileSelector(Stage stage) {
         var browse = new Button("Обзор…");
         browse.setOnAction(e -> choose(stage));
         path.setPromptText("Путь к файлу");
         HBox.setHgrow(path, Priority.ALWAYS);
+        return new HBox(10, path, browse);
+    }
+
+    /** @return панель операций над файлом */
+    private HBox buttons() {
         var check = new Button("Определить тип");
         var save = new Button("Сохранить копию");
+        check.setStyle("-fx-base: #125c86; -fx-text-fill: white;");
         check.setOnAction(e -> run(false));
         save.setOnAction(e -> run(true));
         actions.getChildren().addAll(check, save);
-        status.setWrapText(true);
-        var root = new VBox(16, title, new HBox(10, path, browse), actions,
-                status, new Label("Копия сохраняется рядом с оригиналом."));
-        root.setPadding(new Insets(24));
-        root.setStyle("-fx-font: 15 'Segoe UI'; -fx-background-color: #f3f6fb;");
-        check.setStyle("-fx-base: #125c86; -fx-text-fill: white;");
+        return actions;
+    }
+
+    /** @param stage окно приложения
+     * @param root содержимое сцены
+     */
+    private void configureStage(Stage stage, VBox root) {
         stage.setScene(new Scene(root, 590, 270));
         stage.setTitle("FileType");
         stage.setMinWidth(520);
         stage.setMinHeight(315);
-        stage.show();
+    }
+
+    /** Загружает базу до разрешения операций с файлами. */
+    private void initializeService() {
         try {
             service = new Recovery(new Detector());
         } catch (IOException | RuntimeException error) {
@@ -70,20 +101,27 @@ public final class Window extends Application {
      * @param restore нужно ли записать копию
      */
     private void run(boolean restore) {
-        String input = path.getText();
-        Task<String> job = new Task<>() {
-            /** @return сообщение об операции
-             * @throws IOException при недоступности файла
-             */
-            @Override protected String call() throws IOException {
-                return service.process(Path.of(input), restore);
-            }
-        };
+        Task<String> job = createJob(path.getText(), restore);
         actions.getParent().setDisable(true);
         status.setText("Выполняется проверка…");
         job.setOnSucceeded(e -> finish(job.getValue(), false));
         job.setOnFailed(e -> finish(job.getException().getMessage(), true));
         new Thread(job, "file-operation").start();
+    }
+
+    /** @param input путь на момент нажатия кнопки
+     * @param restore нужно ли создавать копию
+     * @return задача для рабочего потока
+     */
+    private Task<String> createJob(String input, boolean restore) {
+        return new Task<>() {
+            /** @return сообщение для строки состояния
+             * @throws IOException при ошибке чтения или записи
+             */
+            @Override protected String call() throws IOException {
+                return service.process(Path.of(input), restore);
+            }
+        };
     }
 
     /** Показывает результат и возвращает доступ к кнопкам.
