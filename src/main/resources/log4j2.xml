@@ -3,7 +3,7 @@
     <Console name="Console" target="SYSTEM_ERR">
       <PatternLayout pattern="%level %msg%n"/>
     </Console>
-    <File name="History" fileName="logs/filetype.log" append="true">
+    <File name="History" fileName="${sys:filetype.logs:-logs}/filetype.log" append="true">
       <PatternLayout charset="UTF-8" pattern="%d{yyyy-MM-dd HH:mm:ss} %level %msg%n"/>
     </File>
   </Appenders>
