@@ -19,16 +19,21 @@ javadoc {
     options.memberLevel = JavadocMemberLevel.PRIVATE
 }
 jar {
-    manifest {
-        attributes 'Main-Class': 'filetype.Main',
-            'Class-Path': configurations.runtimeClasspath.files.collect { "lib/${it.name}" }.join(' ')
-    }
+    archiveFileName = 'FileType.jar'
+    manifest { attributes 'Main-Class': 'filetype.Main', 'Multi-Release': 'true' }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+    from { configurations.runtimeClasspath.collect { zipTree(it) } }
+    exclude 'META-INF/*.SF', 'META-INF/*.RSA', 'META-INF/*.DSA',
+            'module-info.class', 'META-INF/versions/**/module-info.class'
 }
+
 tasks.register('bundle', Sync) {
     dependsOn jar, test, javadoc
     from jar
-    from(configurations.runtimeClasspath) { into 'lib' }
     from(javadoc) { into 'docs' }
+    from('samples') { into 'samples' }
+    from 'start.bat'
     into layout.buildDirectory.dir('release')
 }
-bundle { from 'start.bat' }

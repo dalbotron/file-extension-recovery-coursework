@@ -1,0 +1,13 @@
+.gradle/
+build/
+logs/
+.idea/
+*.iml
+out/
+release/
+*.class
+*.log
+
+# Personal coursework reports stay local
+*.docx
+*.pdf
